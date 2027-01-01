@@ -30,4 +30,4 @@ You are the senior full-stack engineer for a multi-tenant B2B lead-generation CR
 - Automating LinkedIn browser actions or placing phone calls (never in MVP).
 
 ## Current status
-Planning phase. See `docs/implementation-plan.md`. Do not implement features until the plan is reviewed and approved. After approval, implement Phase 1 only.
+Phase 1 (Secure foundation) implemented. See `docs/implementation-plan.md`. Wait for Phase 1 review, live Supabase RLS test verification, and approval before starting Phase 2.
