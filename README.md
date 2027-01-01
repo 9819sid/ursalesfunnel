@@ -2,7 +2,7 @@
 
 Multi-tenant B2B lead-generation CRM built with Next.js (App Router, TypeScript, Tailwind CSS) and Supabase PostgreSQL/Auth. Workflow orchestration (research, enrichment, scoring, drafting, scheduling) will connect via n8n in Phase 3+.
 
-> **Current milestone:** Phase 1 — Secure foundation (M1). No n8n or external providers are connected yet.
+> **Current milestone:** Phase 2 — CRM core (M2). Versioned ICP builder, deduplicated companies & contacts, CSV import validation, sourced evidence, leads and activity timelines are live. n8n connects in Phase 3.
 
 ## Prerequisites
 - Node.js `>= 20`

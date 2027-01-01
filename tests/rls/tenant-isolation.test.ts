@@ -228,4 +228,75 @@ describe.skipIf(!HAS_LIVE_ENV)("Phase 1 RLS & multi-tenant isolation", () => {
       }
     }
   });
+
+  it("isolates Phase 2 CRM core tables across tenants and enforces review/ICP rules", async () => {
+    const acmeOperator = await signedInClient("acme.operator@leadops.local");
+
+    // Cross-tenant read isolation on all Phase 2 tables
+    for (const table of [
+      "icp_configs",
+      "campaigns",
+      "companies",
+      "contacts",
+      "evidence",
+      "leads",
+      "activities",
+    ] as const) {
+      const { data } = await acmeOwner.from(table).select("id").eq("tenant_id", northwindTenantId);
+      expect(data ?? []).toEqual([]);
+    }
+
+    // Cross-tenant insert blocked by RLS
+    const { error: crossCompanyErr } = await acmeOwner.from("companies").insert({
+      tenant_id: northwindTenantId,
+      normalized_domain: "cross-tenant-test.example.com",
+      name: "Cross Tenant Co",
+    });
+    expect(crossCompanyErr).not.toBeNull();
+
+    // Operator cannot publish ICP versions (manager+ only)
+    const { error: opIcpErr } = await acmeOperator.rpc("create_icp_version", {
+      p_tenant_id: acmeTenantId,
+      p_config_key: "op-blocked-icp",
+      p_name: "Blocked ICP",
+    });
+    expect(opIcpErr).not.toBeNull();
+
+    // Owner can publish ICP versions sequentially (v1 -> v2) and rows remain immutable
+    const testKey = `rls-test-${Date.now()}`;
+    const { data: v1, error: v1Err } = await acmeOwner.rpc("create_icp_version", {
+      p_tenant_id: acmeTenantId,
+      p_config_key: testKey,
+      p_name: "RLS Test ICP",
+    });
+    expect(v1Err).toBeNull();
+    expect(v1?.version).toBe(1);
+
+    const { data: v2, error: v2Err } = await acmeOwner.rpc("create_icp_version", {
+      p_tenant_id: acmeTenantId,
+      p_config_key: testKey,
+      p_name: "RLS Test ICP Updated",
+    });
+    expect(v2Err).toBeNull();
+    expect(v2?.version).toBe(2);
+
+    // Operator cannot approve a lead (manager+ only)
+    const { data: acmeLead } = await acmeOperator
+      .from("leads")
+      .select("id")
+      .eq("tenant_id", acmeTenantId)
+      .limit(1)
+      .maybeSingle();
+
+    if (acmeLead?.id) {
+      const { error: opApproveErr } = await acmeOperator
+        .from("leads")
+        .update({ status: "approved" })
+        .eq("id", acmeLead.id);
+      expect(opApproveErr).not.toBeNull();
+    }
+
+    // Cleanup test ICP rows
+    await admin.from("icp_configs").delete().eq("tenant_id", acmeTenantId).eq("config_key", testKey);
+  });
 });

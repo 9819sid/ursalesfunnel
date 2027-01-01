@@ -32,10 +32,10 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { segment: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { segment: "research-configs", label: "ICP Builder", icon: SlidersHorizontal, phase: "P2" },
+  { segment: "research-configs", label: "ICP Builder", icon: SlidersHorizontal },
   { segment: "research-runs", label: "Research Runs", icon: Compass, phase: "P3" },
-  { segment: "companies", label: "Companies", icon: Building, phase: "P2" },
-  { segment: "leads", label: "Leads & Review", icon: UserCheck, phase: "P2" },
+  { segment: "companies", label: "Companies", icon: Building },
+  { segment: "leads", label: "Leads & Review", icon: UserCheck },
   { segment: "campaigns", label: "Campaigns", icon: Send, phase: "P5" },
   { segment: "tasks", label: "Task Center", icon: CheckSquare, phase: "P5" },
   { segment: "reports", label: "Reports", icon: BarChart3, phase: "P7" },
