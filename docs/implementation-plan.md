@@ -15,7 +15,7 @@ The referenced "Product Requirements" and "Developer Handover" documents were **
 | npm | Blocked by PowerShell execution policy (`npm.ps1`) | Use `npm.cmd`/`pnpm.cmd`, or owner runs `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | git | Not installed / not on PATH | Needed for reviewable phases — **blocking-ish**, see D-01 |
 | Remote repo | https://github.com/9819sid/ursalesfunnel — public, currently **empty** (checked 01 Jan 2027) | Push plan + Phase 1 here once git is installed |
-| Docker | Unknown | Required for `supabase start` (local Postgres + Auth) and RLS tests — see D-02 |
+| Docker | Not installed | **Decided (D-02):** use a hosted Supabase Cloud *development* project for Postgres/Auth and RLS tests; migrations applied with the Supabase CLI via `npx supabase db push` |
 
 ---
 
@@ -117,9 +117,9 @@ Each migration ships with RLS enabled + policies + pgTAP/integration tests. `see
 
 ## C. Tenant isolation and role permission matrix
 
-**Roles (assumption — confirm, D-04)**
-- Platform: `platform_admin` (LeadOps staff; can create tenants; **does not bypass RLS** — gets access through explicit memberships, which are audited).
-- Tenant: `owner`, `admin`, `manager` (sales leader), `operator` (researcher/SDR), `viewer`.
+**Roles (decided, D-04)** — only **LeadOps internal staff** log in during MVP. Customers (tenants) are workspaces managed by staff; **customer logins are out of scope** (a customer portal can be added later by reusing memberships).
+- Platform: `platform_admin` (LeadOps staff; can create customer workspaces; **does not bypass RLS** — gets access through explicit memberships, which are audited).
+- Workspace roles held by staff per customer: `owner`, `admin`, `manager` (sales leader), `operator` (researcher/SDR), `viewer`. Staff only see customers they are assigned to.
 
 | Capability | owner | admin | manager | operator | viewer |
 |---|:-:|:-:|:-:|:-:|:-:|
@@ -251,7 +251,7 @@ Workflows WF-01…WF-11 as in the brief. Each is exported to `n8n/workflows/WF-X
 
 | Phase | Scope (brief prompt) | Depends on | Acceptance criteria |
 |---|---|---|---|
-| **1 Secure foundation** (M1) | Scaffold Next.js/TS/Tailwind/shadcn, Supabase local, migrations 0001–0002, auth (email magic link + password), tenant creation, memberships, roles, invitations, workspace selector, app shell, seed two tenants, RLS + isolation tests, README, `.env.example`, docs skeleton | D-01, D-02 | `lint`, `typecheck`, `test` green; user in tenant A cannot read/write any tenant B row (tests); non-member gets 404; no service-role key in client bundle (build check) |
+| **1 Secure foundation** (M1) | Scaffold Next.js/TS/Tailwind/shadcn, Supabase Cloud dev project, migrations 0001–0002, staff auth (password + magic link + Google OAuth), customer-workspace creation, memberships, roles, invitations, workspace selector, app shell, seed two tenants, RLS + isolation tests, README, `.env.example`, docs skeleton | D-01, D-02 | `lint`, `typecheck`, `test` green; user in tenant A cannot read/write any tenant B row (tests); non-member gets 404; no service-role key in client bundle (build check) |
 | **2 CRM core** (M2) | ICP builder + versioning, companies, contacts, leads, evidence, CSV import (dry-run + commit), dedupe, lead list/detail, activity timeline, audit | 1 | New ICP edit creates version N+1; duplicate domain/email merges not duplicates; every mutation writes audit row |
 | **3 n8n bridge** (M3) | dispatch module, callback endpoint, zod event schemas, HMAC, idempotency, run state machine, execution IDs, retries, mock n8n (local stub + WF-01..04 mock exports) | 2 | Replaying a callback creates no duplicates; bad signature/stale timestamp/tenant mismatch rejected (tests); failed run visible and retryable |
 | **4 Research UI** (M4) | Run create/monitor, evidence display, score breakdown, review queue, approve/reject | 3 | Lead without sourced evidence cannot be auto-approved; review writes reviewer+reason+audit |
@@ -276,11 +276,11 @@ Workflows WF-01…WF-11 as in the brief. Each is exported to `n8n/workflows/WF-X
 
 | ID | Question | Assumption if no answer | Blocks |
 |---|---|---|---|
-| D-01 | Install Git for Windows and authenticate to GitHub (remote: `9819sid/ursalesfunnel`). Branch strategy: `main` + one PR branch per phase? | Owner installs git + signs in; I init locally, add remote, push via per-phase branches (`phase-1-foundation`, ...) | Phase 1 (reviewability) |
-| D-02 | Is Docker Desktop available for local Supabase? Else use a Supabase Cloud dev project | Docker available | Phase 1 RLS tests |
+| D-01 | ~~Install git~~ | **Resolved:** no local git; push to `9819sid/ursalesfunnel` via the Antigravity GitHub plugin (`gh api`), one commit per phase | — |
+| D-02 | ~~Local Docker vs Supabase Cloud~~ | **Resolved:** Supabase Cloud dev project (no Docker). Owner creates project and supplies URL + anon key + service-role key via local `.env.local` (never committed) | Phase 1 RLS tests need the project |
 | D-03 | Supply the Product Requirements / Developer Handover docs | Proceed from this brief only | Scope accuracy |
-| D-04 | Role set (owner/admin/manager/operator/viewer + platform_admin) correct? Do customer staff log in, or only LeadOps operators? | Both; LeadOps staff via explicit memberships | Phase 1 |
-| D-05 | Auth methods: magic link, password, Google SSO? | Magic link + password | Phase 1 |
+| D-04 | ~~Roles / who logs in~~ | **Resolved:** internal staff only; role set as in §C; customer logins deferred | — |
+| D-05 | ~~Auth methods~~ | **Resolved:** email + password, magic link, and Google OAuth. Google requires owner to create an OAuth client in Google Cloud and paste it into Supabase Auth settings; UI hides the Google button until `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true` | Google login only |
 | D-06 | Hosting: Vercel + Supabase Cloud; n8n Cloud or self-hosted? | Vercel + Supabase Cloud + self-hosted n8n | Phase 3 deploy, 7 |
 | D-07 | Data providers (Apollo/ZoomInfo/other) and confirmed data-use rights | Mock only | Live research |
 | D-08 | Email provider (Gmail/M365 OAuth vs SendGrid/Postmark) and per-tenant sending domains | Undecided; send disabled | Phase 6 live send |
@@ -292,4 +292,4 @@ Workflows WF-01…WF-11 as in the brief. Each is exported to `n8n/workflows/WF-X
 
 ---
 
-**Next step:** owner reviews this plan and answers (at least) D-01, D-02, D-04, D-05. On approval I implement **Phase 1 only**.
+**Next step:** D-02, D-04, D-05 resolved (01 Jan 2027). Code is pushed via the GitHub plugin (no local git). Awaiting explicit owner approval of this plan; then I implement **Phase 1 only**.
