@@ -1,9 +1,16 @@
-import { ShieldCheck, Users, Globe, Clock } from "lucide-react";
+import { Building, SlidersHorizontal, UserCheck, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
-import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/surface";
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/surface";
 import { can, ROLE_LABELS } from "@/lib/permissions/roles";
 import { getTenantContext } from "@/lib/permissions/tenant";
 import { createClient } from "@/lib/supabase/server";
@@ -19,11 +26,30 @@ export default async function TenantDashboardPage({ params }: { params: Params }
   const ctx = await getTenantContext(slug);
   const supabase = await createClient();
 
-  const { count: memberCount } = await supabase
-    .from("tenant_memberships")
-    .select("id", { count: "exact", head: true })
-    .eq("tenant_id", ctx.tenant.id)
-    .eq("status", "active");
+  const [
+    { count: memberCount },
+    { count: icpCount },
+    { count: companyCount },
+    { count: leadCount },
+  ] = await Promise.all([
+    supabase
+      .from("tenant_memberships")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", ctx.tenant.id)
+      .eq("status", "active"),
+    supabase
+      .from("icp_configs")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", ctx.tenant.id),
+    supabase
+      .from("companies")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", ctx.tenant.id),
+    supabase
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("tenant_id", ctx.tenant.id),
+  ]);
 
   const canManage = can(ctx.role, "tenant.settings");
 
@@ -33,77 +59,88 @@ export default async function TenantDashboardPage({ params }: { params: Params }
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">{ctx.tenant.name}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Workspace slug <code className="rounded bg-slate-100 px-1.5 py-0.5">{ctx.tenant.slug}</code>
+            Role: <span className="font-medium text-slate-700">{ROLE_LABELS[ctx.role]}</span> ·{" "}
+            {ctx.tenant.timezone}
           </p>
         </div>
-        {canManage ? (
-          <Link
-            href={`/t/${ctx.tenant.slug}/settings`}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            Workspace settings &amp; team
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/t/${slug}/companies`} className={buttonVariants({ variant: "outline" })}>
+            Companies &amp; CSV Import
           </Link>
-        ) : null}
+          <Link href={`/t/${slug}/leads`} className={buttonVariants()}>
+            Open Leads
+          </Link>
+          {canManage ? (
+            <Link href={`/t/${slug}/settings`} className={buttonVariants({ variant: "ghost" })}>
+              Settings
+            </Link>
+          ) : null}
+        </div>
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="flex items-center gap-3 py-4">
-            <ShieldCheck className="h-5 w-5 text-blue-600" aria-hidden="true" />
-            <div>
-              <p className="text-xs text-slate-500">Your role</p>
-              <p className="text-base font-semibold text-slate-900">{ROLE_LABELS[ctx.role]}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-4">
-            <Users className="h-5 w-5 text-slate-600" aria-hidden="true" />
-            <div>
-              <p className="text-xs text-slate-500">Active staff</p>
-              <p className="text-base font-semibold text-slate-900">{memberCount ?? 0}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-4">
-            <Clock className="h-5 w-5 text-slate-600" aria-hidden="true" />
-            <div>
-              <p className="text-xs text-slate-500">Timezone</p>
-              <p className="text-base font-semibold text-slate-900">{ctx.tenant.timezone}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-4">
-            <Globe className="h-5 w-5 text-slate-600" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-xs text-slate-500">Website</p>
-              <p className="truncate text-sm font-medium text-slate-900">
-                {ctx.tenant.website ?? "Not set"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+        <Link href={`/t/${slug}/research-configs`} className="block">
+          <Card className="transition-colors hover:border-blue-400">
+            <CardContent className="flex items-center gap-3 py-4">
+              <SlidersHorizontal className="h-5 w-5 text-blue-600" aria-hidden="true" />
+              <div>
+                <p className="text-xs text-slate-500">ICP versions</p>
+                <p className="text-xl font-semibold text-slate-900">{icpCount ?? 0}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href={`/t/${slug}/companies`} className="block">
+          <Card className="transition-colors hover:border-blue-400">
+            <CardContent className="flex items-center gap-3 py-4">
+              <Building className="h-5 w-5 text-slate-700" aria-hidden="true" />
+              <div>
+                <p className="text-xs text-slate-500">Companies</p>
+                <p className="text-xl font-semibold text-slate-900">{companyCount ?? 0}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href={`/t/${slug}/leads`} className="block">
+          <Card className="transition-colors hover:border-blue-400">
+            <CardContent className="flex items-center gap-3 py-4">
+              <UserCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+              <div>
+                <p className="text-xs text-slate-500">Leads</p>
+                <p className="text-xl font-semibold text-slate-900">{leadCount ?? 0}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href={`/t/${slug}/settings`} className="block">
+          <Card className="transition-colors hover:border-blue-400">
+            <CardContent className="flex items-center gap-3 py-4">
+              <Users className="h-5 w-5 text-slate-600" aria-hidden="true" />
+              <div>
+                <p className="text-xs text-slate-500">Active staff</p>
+                <p className="text-xl font-semibold text-slate-900">{memberCount ?? 0}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
       </section>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Phase 1 — Secure foundation active</CardTitle>
+              <CardTitle>Phase 2 — CRM Core active</CardTitle>
               <CardDescription>
-                Tenant isolation, Row Level Security, staff authentication, roles, invitations and
-                audit logging are live for this workspace.
+                Versioned ICP builder, deduplicated companies &amp; contacts, CSV dry-run/commit
+                import, sourced evidence, lead pipeline and activity timelines are live.
               </CardDescription>
             </div>
-            <Badge variant="success">M1 Ready</Badge>
+            <Badge variant="success">M2 Ready</Badge>
           </div>
         </CardHeader>
         <CardContent className="text-sm text-slate-600">
-          CRM entities (ICP builder, companies, contacts, leads), the n8n workflow bridge, research
-          runs, campaigns, tasks and reports will be enabled in Phases 2–7 as each milestone is
-          reviewed and approved.
+          Next milestone: Phase 3 connects the backend-only n8n dispatch/callback bridge with
+          idempotency, execution tracking and mock workflow runs.
         </CardContent>
       </Card>
     </div>
